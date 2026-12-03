@@ -506,59 +506,9 @@
         },
         "required": ["clusterId", "status"]
       },
-      "ComputeBoxCatalog": {
+      "RetiredBoxes": {
         "type": "object",
-        "properties": {
-          "web": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ComputeBox"
-            },
-            "description": "Optional reserved boxes for web/worker deployments. Metered (no box) is the default."
-          },
-          "database": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ComputeBox"
-            },
-            "description": "Database boxes. Every database on Ownkube Compute needs one: set `billingMode: \"reserved\"` and `skuId` to a box id."
-          },
-          "cache": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ComputeBox"
-            },
-            "description": "Cache boxes. Every cache on Ownkube Compute needs one: set `billingMode: \"reserved\"` and `skuId` to a box id."
-          },
-          "databaseStorageGbMonthUsd": {
-            "type": "number",
-            "description": "Database storage price per GB per month, billed on top of the box."
-          }
-        },
-        "required": ["web", "database", "cache", "databaseStorageGbMonthUsd"]
-      },
-      "ComputeBox": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Box id, passed as `skuId`."
-          },
-          "label": {
-            "type": "string"
-          },
-          "vcpu": {
-            "type": "number",
-            "description": "vCPU of a web or database box. Absent on cache boxes."
-          },
-          "memoryGiB": {
-            "type": "number"
-          },
-          "monthlyUsd": {
-            "type": "number"
-          }
-        },
-        "required": ["id", "label", "memoryGiB", "monthlyUsd"]
+        "properties": {}
       },
       "RegionListResponse": {
         "type": "object",
@@ -961,16 +911,6 @@
               ]
             },
             "description": "Values for the app's declared inputs (see get_marketplace_app), keyed by input `key`."
-          },
-          "dbSkuId": {
-            "type": "string",
-            "minLength": 1,
-            "description": "Database box id (from list_boxes `database`). Required on Ownkube Compute when the app includes a database."
-          },
-          "cacheSkuId": {
-            "type": "string",
-            "minLength": 1,
-            "description": "Cache box id (from list_boxes `cache`). Required on Ownkube Compute when the app includes a cache."
           },
           "baseName": {
             "type": "string",
@@ -2987,11 +2927,11 @@
                       }
                     },
                     "required": ["cpu", "memory"],
-                    "description": "CPU and memory each replica may use. On a metered Ownkube Compute app this is how you size it, up to the largest box; a reserved app, database or cache is sized by its box (skuId) instead."
+                    "description": "CPU and memory each replica may use. On Ownkube Compute this is how you size an app, worker or job; Ownkube sizes a database or cache for your plan."
                   }
                 },
                 "required": ["requests", "limits"],
-                "description": "Per-replica CPU and memory. On Ownkube Compute, a metered app sets limits only (Ownkube sets the requests); a reserved app, database or cache is sized by its box, so change skuId to resize. Requests and limits are both settable only on your own cluster."
+                "description": "Per-replica CPU and memory. On Ownkube Compute, an app sets limits only (Ownkube sets the requests), and Ownkube sizes a database or cache for your plan. Requests and limits are both settable only on your own cluster."
               },
               "autoscaling": {
                 "type": "object",
@@ -3094,11 +3034,13 @@
               "billingMode": {
                 "type": "string",
                 "enum": ["metered", "reserved"],
-                "description": "Ownkube Compute only. metered (the default) bills measured CPU and memory; size it with resources.limits. reserved bills a flat box price per replica-hour and is sized by the box, so change skuId to resize. Ignored on your own cluster."
+                "description": "Retired, leave unset. Apps bill the CPU and memory they use; size one with resources.limits. reserved is refused.",
+                "deprecated": true
               },
               "skuId": {
                 "type": "string",
-                "description": "Box id for billingMode reserved (a Spark box, e.g. spark-4). Required with reserved, rejected otherwise. Change it to resize a reserved app."
+                "description": "Retired, leave unset. Boxes are gone; apps are sized by resources.limits.",
+                "deprecated": true
               }
             },
             "required": ["port"],
@@ -3124,11 +3066,13 @@
               "billingMode": {
                 "type": "string",
                 "enum": ["metered", "reserved"],
-                "description": "Ownkube Compute only, and always reserved: the database runs as a box (skuId) that sets its CPU and memory. Ignored on your own cluster."
+                "description": "Retired, leave unset. A database bills the CPU and memory it uses; Ownkube sizes it for your plan. reserved is refused.",
+                "deprecated": true
               },
               "skuId": {
                 "type": "string",
-                "description": "Database box id from list_boxes (e.g. db-2). Required on Ownkube Compute; change it to resize the database."
+                "description": "Retired, leave unset. Boxes are gone; only an existing database may still carry one.",
+                "deprecated": true
               },
               "bootstrap": {
                 "type": "object",
@@ -3215,11 +3159,11 @@
                       }
                     },
                     "required": ["cpu", "memory"],
-                    "description": "CPU and memory each replica may use. On a metered Ownkube Compute app this is how you size it, up to the largest box; a reserved app, database or cache is sized by its box (skuId) instead."
+                    "description": "CPU and memory each replica may use. On Ownkube Compute this is how you size an app, worker or job; Ownkube sizes a database or cache for your plan."
                   }
                 },
                 "required": ["requests", "limits"],
-                "description": "Per-replica CPU and memory. On Ownkube Compute, a metered app sets limits only (Ownkube sets the requests); a reserved app, database or cache is sized by its box, so change skuId to resize. Requests and limits are both settable only on your own cluster."
+                "description": "Per-replica CPU and memory. On Ownkube Compute, an app sets limits only (Ownkube sets the requests), and Ownkube sizes a database or cache for your plan. Requests and limits are both settable only on your own cluster."
               },
               "pooler": {
                 "type": "object",
@@ -3405,11 +3349,13 @@
               "billingMode": {
                 "type": "string",
                 "enum": ["metered", "reserved"],
-                "description": "Ownkube Compute only, and always reserved: the cache runs as a box (skuId) that sets its CPU and memory. Ignored on your own cluster."
+                "description": "Retired, leave unset. A cache bills the CPU and memory it uses; Ownkube sizes it for your plan. reserved is refused.",
+                "deprecated": true
               },
               "skuId": {
                 "type": "string",
-                "description": "Cache box id from list_boxes (e.g. cache-1). Required on Ownkube Compute; change it to resize the cache."
+                "description": "Retired, leave unset. Boxes are gone; only an existing cache may still carry one.",
+                "deprecated": true
               },
               "maxmemory": {
                 "type": "string",
@@ -3489,11 +3435,11 @@
                       }
                     },
                     "required": ["cpu", "memory"],
-                    "description": "CPU and memory each replica may use. On a metered Ownkube Compute app this is how you size it, up to the largest box; a reserved app, database or cache is sized by its box (skuId) instead."
+                    "description": "CPU and memory each replica may use. On Ownkube Compute this is how you size an app, worker or job; Ownkube sizes a database or cache for your plan."
                   }
                 },
                 "required": ["requests", "limits"],
-                "description": "Per-replica CPU and memory. On Ownkube Compute, a metered app sets limits only (Ownkube sets the requests); a reserved app, database or cache is sized by its box, so change skuId to resize. Requests and limits are both settable only on your own cluster."
+                "description": "Per-replica CPU and memory. On Ownkube Compute, an app sets limits only (Ownkube sets the requests), and Ownkube sizes a database or cache for your plan. Requests and limits are both settable only on your own cluster."
               }
             },
             "required": ["engine", "version"],
@@ -3576,11 +3522,11 @@
                       }
                     },
                     "required": ["cpu", "memory"],
-                    "description": "CPU and memory each replica may use. On a metered Ownkube Compute app this is how you size it, up to the largest box; a reserved app, database or cache is sized by its box (skuId) instead."
+                    "description": "CPU and memory each replica may use. On Ownkube Compute this is how you size an app, worker or job; Ownkube sizes a database or cache for your plan."
                   }
                 },
                 "required": ["requests", "limits"],
-                "description": "Per-replica CPU and memory. On Ownkube Compute, a metered app sets limits only (Ownkube sets the requests); a reserved app, database or cache is sized by its box, so change skuId to resize. Requests and limits are both settable only on your own cluster."
+                "description": "Per-replica CPU and memory. On Ownkube Compute, an app sets limits only (Ownkube sets the requests), and Ownkube sizes a database or cache for your plan. Requests and limits are both settable only on your own cluster."
               },
               "schedule": {
                 "type": "object",
@@ -7491,8 +7437,8 @@
     "/v1/boxes": {
       "get": {
         "tags": ["Regions"],
-        "summary": "List Ownkube Compute box sizes",
-        "description": "Lists the fixed-size boxes and their monthly prices. Databases and caches on Ownkube Compute must name a box as `skuId` (with `billingMode: \"reserved\"`) on create; boxes can be upgraded later but not downsized.",
+        "summary": "Retired: box sizes",
+        "description": "Kept only so older CLIs get a clear answer: always 400 with the retired message. Every service on Ownkube Compute, databases and caches included, is sized for your plan and bills the CPU and memory it uses.",
         "security": [
           {
             "apiKey": []
@@ -7500,11 +7446,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Box catalog",
+            "description": "Never returned",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ComputeBoxCatalog"
+                  "$ref": "#/components/schemas/RetiredBoxes"
                 }
               }
             }
@@ -8048,7 +7994,7 @@
       "post": {
         "tags": ["Marketplace"],
         "summary": "Deploy a marketplace app",
-        "description": "Creates every piece of the app (app, database, cache) in one call. Target an Ownkube Compute `region` or your own `clusterId`. On Ownkube Compute the wallet must have credit, and a bundled database or cache needs a box (`dbSkuId` / `cacheSkuId`).",
+        "description": "Creates every piece of the app (app, database, cache) in one call. Target an Ownkube Compute `region` or your own `clusterId`. On Ownkube Compute the wallet must have credit; a bundled database or cache is sized for your plan and bills what it uses.",
         "security": [
           {
             "apiKey": []
@@ -11544,11 +11490,11 @@
                                   }
                                 },
                                 "required": ["cpu", "memory"],
-                                "description": "CPU and memory each replica may use. On a metered Ownkube Compute app this is how you size it, up to the largest box; a reserved app, database or cache is sized by its box (skuId) instead."
+                                "description": "CPU and memory each replica may use. On Ownkube Compute this is how you size an app, worker or job; Ownkube sizes a database or cache for your plan."
                               }
                             },
                             "required": ["requests", "limits"],
-                            "description": "Per-replica CPU and memory. On Ownkube Compute, a metered app sets limits only (Ownkube sets the requests); a reserved app, database or cache is sized by its box, so change skuId to resize. Requests and limits are both settable only on your own cluster."
+                            "description": "Per-replica CPU and memory. On Ownkube Compute, an app sets limits only (Ownkube sets the requests), and Ownkube sizes a database or cache for your plan. Requests and limits are both settable only on your own cluster."
                           },
                           "autoscaling": {
                             "type": "object",
@@ -11651,11 +11597,13 @@
                           "billingMode": {
                             "type": "string",
                             "enum": ["metered", "reserved"],
-                            "description": "Ownkube Compute only. metered (the default) bills measured CPU and memory; size it with resources.limits. reserved bills a flat box price per replica-hour and is sized by the box, so change skuId to resize. Ignored on your own cluster."
+                            "description": "Retired, leave unset. Apps bill the CPU and memory they use; size one with resources.limits. reserved is refused.",
+                            "deprecated": true
                           },
                           "skuId": {
                             "type": "string",
-                            "description": "Box id for billingMode reserved (a Spark box, e.g. spark-4). Required with reserved, rejected otherwise. Change it to resize a reserved app."
+                            "description": "Retired, leave unset. Boxes are gone; apps are sized by resources.limits.",
+                            "deprecated": true
                           }
                         },
                         "required": ["port"]
@@ -12005,11 +11953,11 @@
                                   }
                                 },
                                 "required": ["cpu", "memory"],
-                                "description": "CPU and memory each replica may use. On a metered Ownkube Compute app this is how you size it, up to the largest box; a reserved app, database or cache is sized by its box (skuId) instead."
+                                "description": "CPU and memory each replica may use. On Ownkube Compute this is how you size an app, worker or job; Ownkube sizes a database or cache for your plan."
                               }
                             },
                             "required": ["requests", "limits"],
-                            "description": "Per-replica CPU and memory. On Ownkube Compute, a metered app sets limits only (Ownkube sets the requests); a reserved app, database or cache is sized by its box, so change skuId to resize. Requests and limits are both settable only on your own cluster."
+                            "description": "Per-replica CPU and memory. On Ownkube Compute, an app sets limits only (Ownkube sets the requests), and Ownkube sizes a database or cache for your plan. Requests and limits are both settable only on your own cluster."
                           },
                           "autoscaling": {
                             "type": "object",
@@ -12112,11 +12060,13 @@
                           "billingMode": {
                             "type": "string",
                             "enum": ["metered", "reserved"],
-                            "description": "Ownkube Compute only. metered (the default) bills measured CPU and memory; size it with resources.limits. reserved bills a flat box price per replica-hour and is sized by the box, so change skuId to resize. Ignored on your own cluster."
+                            "description": "Retired, leave unset. Apps bill the CPU and memory they use; size one with resources.limits. reserved is refused.",
+                            "deprecated": true
                           },
                           "skuId": {
                             "type": "string",
-                            "description": "Box id for billingMode reserved (a Spark box, e.g. spark-4). Required with reserved, rejected otherwise. Change it to resize a reserved app."
+                            "description": "Retired, leave unset. Boxes are gone; apps are sized by resources.limits.",
+                            "deprecated": true
                           }
                         },
                         "required": ["port"]
@@ -12286,11 +12236,11 @@
                                   }
                                 },
                                 "required": ["cpu", "memory"],
-                                "description": "CPU and memory each replica may use. On a metered Ownkube Compute app this is how you size it, up to the largest box; a reserved app, database or cache is sized by its box (skuId) instead."
+                                "description": "CPU and memory each replica may use. On Ownkube Compute this is how you size an app, worker or job; Ownkube sizes a database or cache for your plan."
                               }
                             },
                             "required": ["requests", "limits"],
-                            "description": "Per-replica CPU and memory. On Ownkube Compute, a metered app sets limits only (Ownkube sets the requests); a reserved app, database or cache is sized by its box, so change skuId to resize. Requests and limits are both settable only on your own cluster."
+                            "description": "Per-replica CPU and memory. On Ownkube Compute, an app sets limits only (Ownkube sets the requests), and Ownkube sizes a database or cache for your plan. Requests and limits are both settable only on your own cluster."
                           },
                           "schedule": {
                             "type": "object",
@@ -12416,11 +12366,13 @@
                           "billingMode": {
                             "type": "string",
                             "enum": ["metered", "reserved"],
-                            "description": "Ownkube Compute only, and always reserved: the database runs as a box (skuId) that sets its CPU and memory. Ignored on your own cluster."
+                            "description": "Retired, leave unset. A database bills the CPU and memory it uses; Ownkube sizes it for your plan. reserved is refused.",
+                            "deprecated": true
                           },
                           "skuId": {
                             "type": "string",
-                            "description": "Database box id from list_boxes (e.g. db-2). Required on Ownkube Compute; change it to resize the database."
+                            "description": "Retired, leave unset. Boxes are gone; only an existing database may still carry one.",
+                            "deprecated": true
                           },
                           "bootstrap": {
                             "type": "object",
@@ -12507,11 +12459,11 @@
                                   }
                                 },
                                 "required": ["cpu", "memory"],
-                                "description": "CPU and memory each replica may use. On a metered Ownkube Compute app this is how you size it, up to the largest box; a reserved app, database or cache is sized by its box (skuId) instead."
+                                "description": "CPU and memory each replica may use. On Ownkube Compute this is how you size an app, worker or job; Ownkube sizes a database or cache for your plan."
                               }
                             },
                             "required": ["requests", "limits"],
-                            "description": "Per-replica CPU and memory. On Ownkube Compute, a metered app sets limits only (Ownkube sets the requests); a reserved app, database or cache is sized by its box, so change skuId to resize. Requests and limits are both settable only on your own cluster."
+                            "description": "Per-replica CPU and memory. On Ownkube Compute, an app sets limits only (Ownkube sets the requests), and Ownkube sizes a database or cache for your plan. Requests and limits are both settable only on your own cluster."
                           },
                           "pooler": {
                             "type": "object",
@@ -12729,11 +12681,13 @@
                           "billingMode": {
                             "type": "string",
                             "enum": ["metered", "reserved"],
-                            "description": "Ownkube Compute only, and always reserved: the cache runs as a box (skuId) that sets its CPU and memory. Ignored on your own cluster."
+                            "description": "Retired, leave unset. A cache bills the CPU and memory it uses; Ownkube sizes it for your plan. reserved is refused.",
+                            "deprecated": true
                           },
                           "skuId": {
                             "type": "string",
-                            "description": "Cache box id from list_boxes (e.g. cache-1). Required on Ownkube Compute; change it to resize the cache."
+                            "description": "Retired, leave unset. Boxes are gone; only an existing cache may still carry one.",
+                            "deprecated": true
                           },
                           "maxmemory": {
                             "type": "string",
@@ -12813,11 +12767,11 @@
                                   }
                                 },
                                 "required": ["cpu", "memory"],
-                                "description": "CPU and memory each replica may use. On a metered Ownkube Compute app this is how you size it, up to the largest box; a reserved app, database or cache is sized by its box (skuId) instead."
+                                "description": "CPU and memory each replica may use. On Ownkube Compute this is how you size an app, worker or job; Ownkube sizes a database or cache for your plan."
                               }
                             },
                             "required": ["requests", "limits"],
-                            "description": "Per-replica CPU and memory. On Ownkube Compute, a metered app sets limits only (Ownkube sets the requests); a reserved app, database or cache is sized by its box, so change skuId to resize. Requests and limits are both settable only on your own cluster."
+                            "description": "Per-replica CPU and memory. On Ownkube Compute, an app sets limits only (Ownkube sets the requests), and Ownkube sizes a database or cache for your plan. Requests and limits are both settable only on your own cluster."
                           }
                         },
                         "required": ["engine", "version"]

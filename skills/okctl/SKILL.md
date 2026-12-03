@@ -87,11 +87,10 @@ okctl config plan api                       # what apply would change; prints a 
 okctl config apply api --plan <plan-id>     # applies only if nothing changed since the plan
 okctl config plan api --detect-changes      # exit 2 when the app has drifted (CI)
 ```
-The billing mode decides which resources `ownkube.yaml` can set. A reserved app (and a database or cache with a `skuId`) takes its size from its box, so change `skuId` instead of `resources`. A metered app sets `resources.limits` only, because Ownkube sets its requests. Apps on your own cluster can set both.
+On Ownkube Compute every service bills the CPU and memory it uses, so `ownkube.yaml` sets `resources.limits` only; Ownkube sets the requests. A service created on a retired box (it still shows a `skuId`) keeps that size, so leave its `resources` out. Apps on your own cluster can set both.
 
 **Add a Postgres database and wire it in:**
 ```bash
-okctl boxes list --kind database -o json    # box id = skuId
 cat > db.yaml <<'EOF'
 resourceType: database
 name: my-db
@@ -99,22 +98,20 @@ region: <region-id>
 config:
   engine: postgres
   version: "18"
-  skuId: <box-id>
-  billingMode: reserved
   bootstrap: { database: app, owner: app }
   storage: { size: 10Gi }
 EOF
 okctl deploy create -f db.yaml
 okctl deploy link <app-id> <db-id>          # sets DATABASE_URL as a secret variable and redeploys
 ```
-A Valkey cache is the same shape with `resourceType: cache`, `config.engine: valkey`, `config.version: "8.1"`, a box from `okctl boxes list --kind cache`, and no `bootstrap` / `storage`. `deploy link` sets `REDIS_URL` for a cache. Override the name with `--env-var`.
+On Ownkube Compute it is sized for your plan; don't pass `skuId` or `billingMode` (a create naming a box is refused). A Valkey cache is the same shape with `resourceType: cache`, `config.engine: valkey`, `config.version: "8.1"`, and no `bootstrap` / `storage`. `deploy link` sets `REDIS_URL` for a cache. Override the name with `--env-var`.
 
 **Deploy a ready-made app (n8n, Directus, ...) with its database and cache wired in:**
 ```bash
 okctl marketplace list
 okctl marketplace get n8n -o json | jq '{components, inputs}'   # what it creates, inputs to collect
 okctl marketplace check n8n --input KEY=VALUE                   # dry run, creates nothing
-okctl marketplace deploy n8n --region <region-id> --db-box <box-id> [--cache-box <box-id>] [--input KEY=VALUE]
+okctl marketplace deploy n8n --region <region-id> [--input KEY=VALUE]
 okctl marketplace delete <install-id>                           # removes every piece, data included
 ```
 `deploy` prints the install id and every deployment it created; follow each with `okctl deploy status <id>`.
@@ -207,7 +204,6 @@ okctl projects list | get | create | update | delete
 okctl environments list | get | create | update | delete   # aliases: envs, env
 okctl environments set-env <env-id> --env K=V --secret K=V | -f <file>   # REPLACES the full set
 okctl regions list
-okctl boxes list [--kind web|database|cache]
 okctl marketplace list | get <slug> | check <slug> | deploy <slug> | delete <install-id>   # alias: mp
 okctl registries list | get <id>
 okctl vcs connections | repos | branches <owner/repo>

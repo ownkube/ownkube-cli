@@ -9,7 +9,7 @@ import (
 
 // This file holds the datastore wrappers: the unified database/cache
 // connection-info read, linking a datastore into an app, re-applying a
-// deployment's current settings (resync), and the Compute box catalog.
+// deployment's current settings (resync).
 
 // ConnectionInfo calls GET /v1/deployments/{id}/connection-info and returns a
 // database's or cache's full connection info, including the password and the
@@ -62,23 +62,6 @@ func (c *Client) Resync(ctx context.Context, id string) (*api.ResyncResult, erro
 	return resp.JSON200, nil
 }
 
-// ListBoxes calls GET /v1/boxes and returns the Compute box catalog: the
-// reserved sizes for web apps, databases and caches (pass a box id as skuId
-// when creating a database or cache) plus the database storage rate.
-func (c *Client) ListBoxes(ctx context.Context) (*api.ComputeBoxCatalog, error) {
-	resp, err := c.inner.GetV1BoxesWithResponse(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("API request failed: %w", err)
-	}
-	if err := checkError(resp.StatusCode(), errorsFromListBoxes(resp), resp.Body); err != nil {
-		return nil, err
-	}
-	if resp.JSON200 == nil {
-		return nil, unexpectedStatus(resp.StatusCode(), resp.Body)
-	}
-	return resp.JSON200, nil
-}
-
 func errorsFromConnectionInfo(r *api.GetV1DeploymentsDeploymentIdConnectionInfoResponse) []*api.ErrorResponse {
 	return []*api.ErrorResponse{r.JSON400, r.JSON401, r.JSON403, r.JSON404, r.JSON409, r.JSON412, r.JSON500}
 }
@@ -88,9 +71,5 @@ func errorsFromLinkDatastore(r *api.PostV1DeploymentsDeploymentIdLinkResponse) [
 }
 
 func errorsFromResync(r *api.PostV1DeploymentsDeploymentIdResyncResponse) []*api.ErrorResponse {
-	return []*api.ErrorResponse{r.JSON400, r.JSON401, r.JSON403, r.JSON404, r.JSON409, r.JSON412, r.JSON500}
-}
-
-func errorsFromListBoxes(r *api.GetV1BoxesResponse) []*api.ErrorResponse {
 	return []*api.ErrorResponse{r.JSON400, r.JSON401, r.JSON403, r.JSON404, r.JSON409, r.JSON412, r.JSON500}
 }

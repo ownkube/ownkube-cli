@@ -64,18 +64,18 @@ func checkCmd() *cobra.Command {
 
 func deployCmd() *cobra.Command {
 	var (
-		inputs                                []string
-		name, region, cluster                 string
-		project, environment, dbBox, cacheBox string
+		inputs                        []string
+		name, region, cluster         string
+		project, environment, retired string
 	)
 	cmd := &cobra.Command{
 		Use:   "deploy <slug>",
 		Short: "Deploy an app with its database and cache",
 		Long: "Deploy a marketplace app. On Ownkube Compute pass --region (from " +
-			"'okctl regions list'), plus --db-box / --cache-box (from 'okctl boxes " +
-			"list') when the app includes a database or cache. To use your own " +
-			"cluster pass --cluster instead.",
-		Example: "  okctl marketplace deploy n8n --region us-east-1 --db-box db-1",
+			"'okctl regions list'); a bundled database or cache is sized for your " +
+			"plan and bills the CPU and memory it uses. To use your own cluster " +
+			"pass --cluster instead.",
+		Example: "  okctl marketplace deploy n8n --region us-east-1",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if region != "" && cluster != "" {
@@ -95,8 +95,6 @@ func deployCmd() *cobra.Command {
 				ClusterId:     optional(cluster),
 				ProjectId:     optional(project),
 				EnvironmentId: optional(environment),
-				DbSkuId:       optional(dbBox),
-				CacheSkuId:    optional(cacheBox),
 			}
 			if len(values) > 0 {
 				m := make(map[string]api.MarketplaceDeployBody_Inputs_AdditionalProperties, len(values))
@@ -140,8 +138,12 @@ func deployCmd() *cobra.Command {
 	f.StringVar(&cluster, "cluster", "", "Your own cluster ID (instead of --region)")
 	f.StringVar(&project, "project", "", "Project ID (default: your default project)")
 	f.StringVar(&environment, "environment", "", "Environment ID (default: the project's default environment)")
-	f.StringVar(&dbBox, "db-box", "", "Database box id from 'okctl boxes list --kind database'")
-	f.StringVar(&cacheBox, "cache-box", "", "Cache box id from 'okctl boxes list --kind cache'")
+	// Boxes are retired. The old flags still parse so existing scripts keep
+	// working; their value is ignored.
+	for _, flag := range []string{"db-box", "cache-box"} {
+		f.StringVar(&retired, flag, "", "")
+		_ = f.MarkDeprecated(flag, "boxes are retired; a database or cache is sized for your plan")
+	}
 	return cmd
 }
 

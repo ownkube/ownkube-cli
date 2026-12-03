@@ -34,17 +34,18 @@ var heldBack = map[string]string{
 
 // sizedElsewhere is the part of an app's resources ownkube.yaml doesn't set,
 // judged from cfg (the block with ownkube.yaml laid over the live one, so a
-// file that switches billing mode is judged by the new mode), and why. A box
-// fixes the whole size; a metered app sets only its limits, the way the
-// dashboard does. "" when ownkube.yaml sets all of it.
+// file that switches billing mode is judged by the new mode), and why. Boxes
+// are retired, but a service created on one keeps its size until it moves
+// off; a metered app sets only its limits, the way the dashboard does. ""
+// when ownkube.yaml sets all of it.
 func sizedElsewhere(resourceType string, cfg map[string]any) (path, why string) {
 	box, _ := cfg["skuId"].(string)
 	datastore := resourceType == "database" || resourceType == "cache"
 	switch {
 	case datastore && (box != "" || cfg["billingMode"] == "reserved"):
-		return "resources", "its size comes from its box; change skuId"
+		return "resources", "its size comes from the box it was created on"
 	case cfg["billingMode"] == "reserved":
-		return "resources", "a reserved app's size comes from its box; change skuId, or set billingMode to metered"
+		return "resources", "its size comes from the box it was created on; set billingMode to metered to size it yourself"
 	case cfg["billingMode"] == "metered":
 		return "resources.requests", "Ownkube sets a metered app's requests; set resources.limits"
 	}

@@ -79,9 +79,9 @@ Or run it without installing (after copying the spec):
     block, so the yaml is laid over the live block and unmanaged keys are
     echoed back), `diff`/`diffVars`, and `makePlan` whose `hash()` is the plan
     id `apply --plan` checks. `sizedElsewhere` holds back the resources the
-    billing mode sizes (judged on the overlaid block): all of `resources` when
-    reserved or a database/cache with a `skuId`, `resources.requests` when
-    metered; pull omits them and plan refuses a yaml that sets them
+    billing mode sizes (judged on the overlaid block): all of `resources` for a
+    legacy boxed service (reserved, or a database/cache with a `skuId`; boxes
+    are retired, new ones are refused), `resources.requests` when metered; pull omits them and plan refuses a yaml that sets them
     (`checkSizing`). `plan --detect-changes` exits 2 on drift
     (`ux.ExitError`). Apply sends settings first (412 → "unlocks after the first
     build"), then variables via `UpdateVariables`.
@@ -138,14 +138,11 @@ Or run it without installing (after copying the spec):
     `aws` CLI), and polls the account until `verified`/`failed`.
   - `cmd/regions/`: `regions list` — Ownkube Compute regions you can deploy to.
     Wrappers in `internal/client/regions.go`.
-  - `cmd/boxes/`: `boxes list [--kind web|database|cache]` — the Compute box
-    catalog; a box id is the `skuId` for a Compute database/cache. Wrapper
-    `ListBoxes` in `internal/client/datastores.go`.
   - `cmd/marketplace/` (alias `mp`): `list|get <slug>|check <slug>|deploy
     <slug>|delete <install-id>` — ready-made apps deployed with their DB/cache
     in one call. `--input KEY=VALUE` values go up as strings (server coerces to
-    the declared type); `deploy` takes `--region` or `--cluster`, plus
-    `--db-box`/`--cache-box` on Compute. `delete` removes every piece of one
+    the declared type); `deploy` takes `--region` or `--cluster`
+    (`--db-box`/`--cache-box` are retired: hidden, parsed, ignored). `delete` removes every piece of one
     install (`templateInstanceId`, also on `deploy get -o json`) and confirms
     unless `--yes`. Wrappers in `internal/client/marketplace.go`.
   - `cmd/usage/`: `usage current|month-to-date (mtd)|projected|history` — Compute
