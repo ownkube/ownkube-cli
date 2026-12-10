@@ -33,29 +33,25 @@ var heldBack = map[string]string{
 }
 
 // sizedElsewhere is the part of an app's resources ownkube.yaml doesn't set,
-// judged from cfg (the block with ownkube.yaml laid over the live one, so a
-// file that switches billing mode is judged by the new mode), and why. Boxes
-// are retired, but a service created on one keeps its size until it moves
-// off; a metered app sets only its limits, the way the dashboard does. ""
-// when ownkube.yaml sets all of it.
-func sizedElsewhere(resourceType string, cfg map[string]any) (path, why string) {
-	box, _ := cfg["skuId"].(string)
-	datastore := resourceType == "database" || resourceType == "cache"
-	switch {
-	case datastore && (box != "" || cfg["billingMode"] == "reserved"):
-		return "resources", "its size comes from the box it was created on"
-	case cfg["billingMode"] == "reserved":
-		return "resources", "its size comes from the box it was created on; set billingMode to metered to size it yourself"
-	case cfg["billingMode"] == "metered":
-		return "resources.requests", "Ownkube sets a metered app's requests; set resources.limits"
+// and why; "" when ownkube.yaml sets all of it. On Ownkube Compute every
+// service is metered: a database or cache is sized for the plan, and a web,
+// worker or job sets only its limits, the way the dashboard does. On your own
+// cluster the file sets all of it. Leftover skuId and billingMode keys from
+// the retired boxes are ignored.
+func sizedElsewhere(sp spec) (path, why string) {
+	if !sp.compute {
+		return "", ""
 	}
-	return "", ""
+	if sp.resourceType == "database" || sp.resourceType == "cache" {
+		return "resources", "on Ownkube Compute a " + sp.resourceType + " is sized for your plan"
+	}
+	return "resources.requests", "Ownkube Compute sets requests; set resources.limits"
 }
 
-// checkSizing refuses an ownkube.yaml that sets resources the app's billing
-// mode sizes another way.
+// checkSizing refuses an ownkube.yaml that sets resources Ownkube sizes
+// another way.
 func checkSizing(sp spec, live, want map[string]any) error {
-	path, why := sizedElsewhere(sp.resourceType, overlay(live, want))
+	path, why := sizedElsewhere(sp)
 	if path == "" || lookup(want, path) == nil {
 		return nil
 	}
@@ -116,6 +112,7 @@ type spec struct {
 	allowed      map[string]bool // block keys ownkube.yaml may set
 	hasVars      bool            // the app type has variables
 	managed      bool            // Ownkube builds the image: repository and tag aren't settable
+	compute      bool            // runs on Ownkube Compute (has a region), not your own cluster
 }
 
 func specFor(d *api.Deployment) (spec, map[string]any, error) {
@@ -141,6 +138,7 @@ func specFor(d *api.Deployment) (spec, map[string]any, error) {
 		return sp, nil, fmt.Errorf("%s has no settings to manage yet; try again after its first deploy", d.Name)
 	}
 	sp.managed = live["imageSource"] == "managed"
+	sp.compute = d.Region != nil && *d.Region != ""
 	sp.allowed = map[string]bool{}
 	for k := range blockKeys(sp.key) {
 		if _, held := heldBack[k]; held {
@@ -268,7 +266,7 @@ func toManifest(d *api.Deployment, sp spec, live map[string]any, vars []api.AppV
 			cfg[k] = scrub(v)
 		}
 	}
-	if path, _ := sizedElsewhere(sp.resourceType, live); path != "" {
+	if path, _ := sizedElsewhere(sp); path != "" {
 		cfg = without(cfg, path)
 	}
 	if len(cfg) > 0 {

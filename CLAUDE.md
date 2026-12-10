@@ -78,10 +78,11 @@ Or run it without installing (after copying the spec):
     `heldBack` are never written), `overlay` (the PATCH replaces the whole
     block, so the yaml is laid over the live block and unmanaged keys are
     echoed back), `diff`/`diffVars`, and `makePlan` whose `hash()` is the plan
-    id `apply --plan` checks. `sizedElsewhere` holds back the resources the
-    billing mode sizes (judged on the overlaid block): all of `resources` for a
-    legacy boxed service (reserved, or a database/cache with a `skuId`; boxes
-    are retired, new ones are refused), `resources.requests` when metered; pull omits them and plan refuses a yaml that sets them
+    id `apply --plan` checks. `sizedElsewhere` holds back the resources
+    Ownkube Compute sizes (an app with a `Region` is on Compute): all of
+    `resources` for a database/cache, `resources.requests` for web/worker/job;
+    nothing on your own cluster. Leftover `skuId`/`billingMode` keys are
+    ignored. Pull omits them and plan refuses a yaml that sets them
     (`checkSizing`). `plan --detect-changes` exits 2 on drift
     (`ux.ExitError`). Apply sends settings first (412 → "unlocks after the first
     build"), then variables via `UpdateVariables`.

@@ -87,7 +87,7 @@ okctl config plan api                       # what apply would change; prints a 
 okctl config apply api --plan <plan-id>     # applies only if nothing changed since the plan
 okctl config plan api --detect-changes      # exit 2 when the app has drifted (CI)
 ```
-On Ownkube Compute every service bills the CPU and memory it uses, so `ownkube.yaml` sets `resources.limits` only; Ownkube sets the requests. A service created on a retired box (it still shows a `skuId`) keeps that size, so leave its `resources` out. Apps on your own cluster can set both.
+On Ownkube Compute every service bills the CPU and memory it uses, so `ownkube.yaml` sets `resources.limits` only; Ownkube sets the requests. A database or cache there is sized for your plan, so leave its `resources` out. Apps on your own cluster can set both.
 
 **Add a Postgres database and wire it in:**
 ```bash
@@ -104,7 +104,7 @@ EOF
 okctl deploy create -f db.yaml
 okctl deploy link <app-id> <db-id>          # sets DATABASE_URL as a secret variable and redeploys
 ```
-On Ownkube Compute it is sized for your plan; don't pass `skuId` or `billingMode` (a create naming a box is refused). A Valkey cache is the same shape with `resourceType: cache`, `config.engine: valkey`, `config.version: "8.1"`, and no `bootstrap` / `storage`. `deploy link` sets `REDIS_URL` for a cache. Override the name with `--env-var`.
+On Ownkube Compute it is sized for your plan; `skuId` and `billingMode` are ignored. A Valkey cache is the same shape with `resourceType: cache`, `config.engine: valkey`, `config.version: "8.1"`, and no `bootstrap` / `storage`. `deploy link` sets `REDIS_URL` for a cache. Override the name with `--env-var`.
 
 **Deploy a ready-made app (n8n, Directus, ...) with its database and cache wired in:**
 ```bash

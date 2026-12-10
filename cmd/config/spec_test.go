@@ -191,29 +191,28 @@ func TestPlanHashFollowsChanges(t *testing.T) {
 	}
 }
 
-func TestSizingFollowsBillingMode(t *testing.T) {
+func TestSizingFollowsWhereTheAppRuns(t *testing.T) {
 	requests := map[string]any{"cpu": "20m", "memory": "128Mi"}
 	limits := map[string]any{"cpu": "500m", "memory": "512Mi"}
 	cases := []struct {
 		name     string
-		mode     any
+		region   string // "" for your own cluster
 		want     map[string]any
 		pulled   []string // resources keys a pull keeps
 		rejected string   // the path the file can't set, "" when it's accepted
 	}{
-		{"own cluster", nil, map[string]any{"requests": requests}, []string{"limits", "requests"}, ""},
-		{"metered limits", "metered", map[string]any{"limits": limits}, []string{"limits"}, ""},
-		{"metered requests", "metered", map[string]any{"requests": requests}, []string{"limits"}, "resources.requests"},
-		{"reserved", "reserved", map[string]any{"limits": limits}, nil, "resources"},
+		{"own cluster", "", map[string]any{"requests": requests}, []string{"limits", "requests"}, ""},
+		{"compute limits", "europe", map[string]any{"limits": limits}, []string{"limits"}, ""},
+		{"compute requests", "europe", map[string]any{"requests": requests}, []string{"limits"}, "resources.requests"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			cfg := liveWeb()
 			cfg["resources"] = map[string]any{"limits": limits, "requests": requests}
-			if tc.mode != nil {
-				cfg["billingMode"] = tc.mode
-			}
 			d := webDeployment(cfg)
+			if tc.region != "" {
+				d.Region = &tc.region
+			}
 			sp, live, err := specFor(d)
 			if err != nil {
 				t.Fatal(err)
@@ -236,39 +235,51 @@ func TestSizingFollowsBillingMode(t *testing.T) {
 	}
 }
 
-func TestSizingJudgesTheNewBillingMode(t *testing.T) {
-	cfg := liveWeb()
-	cfg["billingMode"] = "reserved"
-	sp, live, err := specFor(webDeployment(cfg))
+func TestComputeSizesADatastore(t *testing.T) {
+	region := "europe"
+	for _, typ := range []string{"database", "cache"} {
+		if path, _ := sizedElsewhere(spec{resourceType: typ, compute: true}); path != "resources" {
+			t.Errorf("%s on Compute: %q", typ, path)
+		}
+		if path, _ := sizedElsewhere(spec{resourceType: typ}); path != "" {
+			t.Errorf("%s on your own cluster: %q", typ, path)
+		}
+	}
+	d := &api.Deployment{Id: "dep_2", Name: "db", ResourceType: "database", Region: &region,
+		AppConfig: map[string]any{"engine": "postgres", "resources": map[string]any{"limits": map[string]any{"cpu": "1"}}}}
+	sp, live, err := specFor(d)
 	if err != nil {
 		t.Fatal(err)
 	}
-	limits := map[string]any{"limits": map[string]any{"cpu": "1"}}
-	if err := checkSizing(sp, live, map[string]any{"billingMode": "metered", "resources": limits}); err != nil {
-		t.Fatalf("switching to metered with limits: %v", err)
-	}
-	cfg["billingMode"] = "metered"
-	sp, live, _ = specFor(webDeployment(cfg))
-	if err := checkSizing(sp, live, map[string]any{"billingMode": "reserved", "resources": limits}); err == nil {
-		t.Fatal("switching to reserved with resources was accepted")
+	if _, ok := toManifest(d, sp, live, nil).Config["resources"]; ok {
+		t.Error("a pull of a Compute database kept its resources")
 	}
 }
 
-func TestBoxSizesADatastore(t *testing.T) {
-	for _, typ := range []string{"database", "cache"} {
-		if path, _ := sizedElsewhere(typ, map[string]any{"skuId": "box-1"}); path != "resources" {
-			t.Errorf("%s with a box: %q", typ, path)
+// Services created on a retired box still carry skuId and billingMode; the
+// sizing ignores both and goes by where the app runs.
+func TestRetiredBoxKeysAreIgnored(t *testing.T) {
+	limits := map[string]any{"limits": map[string]any{"cpu": "1"}}
+	for _, old := range []map[string]any{{"skuId": "box-1"}, {"billingMode": "reserved"}, {"billingMode": "metered"}} {
+		cfg := liveWeb()
+		for k, v := range old {
+			cfg[k] = v
 		}
-		path, why := sizedElsewhere(typ, map[string]any{"billingMode": "reserved"})
-		if path != "resources" || strings.Contains(why, "metered") {
-			t.Errorf("reserved %s: %q, %q", typ, path, why)
+		sp, live, err := specFor(webDeployment(cfg))
+		if err != nil {
+			t.Fatal(err)
 		}
-		if path, _ := sizedElsewhere(typ, map[string]any{}); path != "" {
-			t.Errorf("%s without a box: %q", typ, path)
+		want := map[string]any{"resources": map[string]any{"requests": map[string]any{"cpu": "1"}}}
+		if err := checkSizing(sp, live, want); err != nil {
+			t.Errorf("own cluster with %v: %v", old, err)
 		}
-	}
-	if path, _ := sizedElsewhere("web", map[string]any{"skuId": "box-1"}); path != "" {
-		t.Errorf("web with a box but no billing mode: %q", path)
+		region := "europe"
+		d := webDeployment(cfg)
+		d.Region = &region
+		sp, live, _ = specFor(d)
+		if err := checkSizing(sp, live, map[string]any{"resources": limits}); err != nil {
+			t.Errorf("Compute with %v refused limits: %v", old, err)
+		}
 	}
 }
 
