@@ -64,9 +64,9 @@ func checkCmd() *cobra.Command {
 
 func deployCmd() *cobra.Command {
 	var (
-		inputs                        []string
-		name, region, cluster         string
-		project, environment, retired string
+		inputs                []string
+		name, region, cluster string
+		project, environment  string
 	)
 	cmd := &cobra.Command{
 		Use:   "deploy <slug>",
@@ -138,12 +138,6 @@ func deployCmd() *cobra.Command {
 	f.StringVar(&cluster, "cluster", "", "Your own cluster ID (instead of --region)")
 	f.StringVar(&project, "project", "", "Project ID (default: your default project)")
 	f.StringVar(&environment, "environment", "", "Environment ID (default: the project's default environment)")
-	// Boxes are retired. The old flags still parse so existing scripts keep
-	// working; their value is ignored.
-	for _, flag := range []string{"db-box", "cache-box"} {
-		f.StringVar(&retired, flag, "", "")
-		_ = f.MarkDeprecated(flag, "boxes are retired; a database or cache is sized for your plan")
-	}
 	return cmd
 }
 

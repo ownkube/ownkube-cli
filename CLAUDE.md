@@ -143,7 +143,7 @@ Or run it without installing (after copying the spec):
     <slug>|delete <install-id>` — ready-made apps deployed with their DB/cache
     in one call. `--input KEY=VALUE` values go up as strings (server coerces to
     the declared type); `deploy` takes `--region` or `--cluster`
-    (`--db-box`/`--cache-box` are retired: hidden, parsed, ignored). `delete` removes every piece of one
+    (a database or cache is sized for your plan). `delete` removes every piece of one
     install (`templateInstanceId`, also on `deploy get -o json`) and confirms
     unless `--yes`. Wrappers in `internal/client/marketplace.go`.
   - `cmd/usage/`: `usage current|month-to-date (mtd)|projected|history` — Compute

@@ -1250,7 +1250,19 @@
           },
           "storageGbHours": {
             "type": "number",
-            "description": "Database and workspace storage, in GB-hours."
+            "description": "Volume storage, in GB-hours."
+          },
+          "storageCostUsd": {
+            "type": "number",
+            "description": "Volume storage cost this month, in USD."
+          },
+          "backupGbHours": {
+            "type": "number",
+            "description": "Database backups stored, in GB-hours."
+          },
+          "backupCostUsd": {
+            "type": "number",
+            "description": "Database backup cost this month, in USD."
           },
           "costUsd": {
             "type": "number",
@@ -1292,6 +1304,9 @@
           "egressCostUsd",
           "egressByRegion",
           "storageGbHours",
+          "storageCostUsd",
+          "backupGbHours",
+          "backupCostUsd",
           "costUsd",
           "tier",
           "starterClusters",
@@ -1334,6 +1349,14 @@
           "mtdCostUsd": {
             "type": "number"
           },
+          "projectedStorageUsd": {
+            "type": "number",
+            "description": "Projected volume storage cost for the month, in USD."
+          },
+          "projectedBackupUsd": {
+            "type": "number",
+            "description": "Projected database backup cost for the month, in USD."
+          },
           "tier": {
             "type": "string"
           },
@@ -1366,6 +1389,8 @@
         "required": [
           "projectedCostUsd",
           "mtdCostUsd",
+          "projectedStorageUsd",
+          "projectedBackupUsd",
           "tier",
           "starterClusters",
           "periodStart",
@@ -1439,10 +1464,10 @@
           "egressUsd": {
             "type": "number"
           },
-          "reservedUsd": {
+          "storageGbHours": {
             "type": "number"
           },
-          "storageGbHours": {
+          "backupGbHours": {
             "type": "number"
           },
           "costUsd": {
@@ -1455,8 +1480,8 @@
           "memoryGibHours",
           "egressGb",
           "egressUsd",
-          "reservedUsd",
           "storageGbHours",
+          "backupGbHours",
           "costUsd"
         ]
       },
@@ -3030,17 +3055,6 @@
                     "maxItems": 16
                   }
                 }
-              },
-              "billingMode": {
-                "type": "string",
-                "enum": ["metered", "reserved"],
-                "description": "Retired, leave unset. Apps bill the CPU and memory they use; size one with resources.limits. reserved is refused.",
-                "deprecated": true
-              },
-              "skuId": {
-                "type": "string",
-                "description": "Retired, leave unset. Boxes are gone; apps are sized by resources.limits.",
-                "deprecated": true
               }
             },
             "required": ["port"],
@@ -3062,17 +3076,6 @@
                 "minimum": 1,
                 "maximum": 10,
                 "default": 1
-              },
-              "billingMode": {
-                "type": "string",
-                "enum": ["metered", "reserved"],
-                "description": "Retired, leave unset. A database bills the CPU and memory it uses; Ownkube sizes it for your plan. reserved is refused.",
-                "deprecated": true
-              },
-              "skuId": {
-                "type": "string",
-                "description": "Retired, leave unset. Boxes are gone; only an existing database may still carry one.",
-                "deprecated": true
               },
               "bootstrap": {
                 "type": "object",
@@ -3345,17 +3348,6 @@
               "version": {
                 "type": "string",
                 "enum": ["9.1", "8.1"]
-              },
-              "billingMode": {
-                "type": "string",
-                "enum": ["metered", "reserved"],
-                "description": "Retired, leave unset. A cache bills the CPU and memory it uses; Ownkube sizes it for your plan. reserved is refused.",
-                "deprecated": true
-              },
-              "skuId": {
-                "type": "string",
-                "description": "Retired, leave unset. Boxes are gone; only an existing cache may still carry one.",
-                "deprecated": true
               },
               "maxmemory": {
                 "type": "string",
@@ -11593,17 +11585,6 @@
                                 "maxItems": 16
                               }
                             }
-                          },
-                          "billingMode": {
-                            "type": "string",
-                            "enum": ["metered", "reserved"],
-                            "description": "Retired, leave unset. Apps bill the CPU and memory they use; size one with resources.limits. reserved is refused.",
-                            "deprecated": true
-                          },
-                          "skuId": {
-                            "type": "string",
-                            "description": "Retired, leave unset. Boxes are gone; apps are sized by resources.limits.",
-                            "deprecated": true
                           }
                         },
                         "required": ["port"]
@@ -12056,17 +12037,6 @@
                                 "maxItems": 16
                               }
                             }
-                          },
-                          "billingMode": {
-                            "type": "string",
-                            "enum": ["metered", "reserved"],
-                            "description": "Retired, leave unset. Apps bill the CPU and memory they use; size one with resources.limits. reserved is refused.",
-                            "deprecated": true
-                          },
-                          "skuId": {
-                            "type": "string",
-                            "description": "Retired, leave unset. Boxes are gone; apps are sized by resources.limits.",
-                            "deprecated": true
                           }
                         },
                         "required": ["port"]
@@ -12362,17 +12332,6 @@
                             "minimum": 1,
                             "maximum": 10,
                             "default": 1
-                          },
-                          "billingMode": {
-                            "type": "string",
-                            "enum": ["metered", "reserved"],
-                            "description": "Retired, leave unset. A database bills the CPU and memory it uses; Ownkube sizes it for your plan. reserved is refused.",
-                            "deprecated": true
-                          },
-                          "skuId": {
-                            "type": "string",
-                            "description": "Retired, leave unset. Boxes are gone; only an existing database may still carry one.",
-                            "deprecated": true
                           },
                           "bootstrap": {
                             "type": "object",
@@ -12677,17 +12636,6 @@
                           "version": {
                             "type": "string",
                             "enum": ["9.1", "8.1"]
-                          },
-                          "billingMode": {
-                            "type": "string",
-                            "enum": ["metered", "reserved"],
-                            "description": "Retired, leave unset. A cache bills the CPU and memory it uses; Ownkube sizes it for your plan. reserved is refused.",
-                            "deprecated": true
-                          },
-                          "skuId": {
-                            "type": "string",
-                            "description": "Retired, leave unset. Boxes are gone; only an existing cache may still carry one.",
-                            "deprecated": true
                           },
                           "maxmemory": {
                             "type": "string",
