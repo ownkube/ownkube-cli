@@ -60,5 +60,8 @@ jobs:
           version: latest
           args: release --clean
         env:
+          # A prerelease and a final tag can sit on one commit; release the
+          # tag that started this run, not whichever one GoReleaser picks.
+          GORELEASER_CURRENT_TAG: ${{ github.ref_name }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
