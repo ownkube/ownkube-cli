@@ -38,6 +38,7 @@ type webConfig struct {
 	Tag        string      `json:"tag,omitempty"`
 	Port       int         `json:"port"`
 	Public     *bool       `json:"public,omitempty"`
+	Protocol   string      `json:"protocol,omitempty"`
 	Env        []webEnvVar `json:"env,omitempty"`
 }
 
@@ -57,6 +58,7 @@ func createCmd() *cobra.Command {
 		registry    string
 		port        int
 		public      bool
+		grpc        bool
 		envVars     []string
 		repo        string
 		branch      string
@@ -109,6 +111,7 @@ func createCmd() *cobra.Command {
 					registry:    registry,
 					port:        port,
 					public:      public,
+					grpc:        grpc,
 					envVars:     envVars,
 					repo:        repo,
 					branch:      branch,
@@ -135,6 +138,7 @@ func createCmd() *cobra.Command {
 	cmd.Flags().StringVar(&registry, "registry", "", "Registry ID for a private image")
 	cmd.Flags().IntVar(&port, "port", 0, "Container port (web convenience form)")
 	cmd.Flags().BoolVar(&public, "public", false, "Expose the service on a public hostname")
+	cmd.Flags().BoolVar(&grpc, "grpc", false, "The app serves gRPC on --port (HTTP/2 without TLS); leave HTTP health checks off")
 	cmd.Flags().StringArrayVar(&envVars, "env", nil, "Environment variable KEY=VALUE (repeatable)")
 	cmd.Flags().StringVar(&repo, "repo", "", "Build from this repository (owner/repo) instead of --image; default with --branch: this checkout's origin")
 	cmd.Flags().StringVar(&branch, "branch", "", "Branch to build and deploy on push (with --repo); default: the current branch")
@@ -147,7 +151,7 @@ type webCreateFlags struct {
 	registry             string
 	repo, branch         string
 	port                 int
-	public               bool
+	public, grpc         bool
 	envVars              []string
 }
 
@@ -197,6 +201,9 @@ func buildWebCreateBody(f webCreateFlags) ([]byte, error) {
 	if f.public {
 		p := true
 		body.Config.Public = &p
+	}
+	if f.grpc {
+		body.Config.Protocol = "grpc"
 	}
 	return json.Marshal(body)
 }

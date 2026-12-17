@@ -27,6 +27,11 @@ archives:
 checksum:
   name_template: "checksums.txt"
 
+# A tag with a suffix (v1.2.3-dev.1) is a prerelease: never "Latest", so
+# `okctl upgrade` and the update notice skip it, and Homebrew is not updated.
+release:
+  prerelease: auto
+
 changelog:
   sort: asc
   filters:

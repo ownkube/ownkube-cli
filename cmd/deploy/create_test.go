@@ -89,6 +89,28 @@ func TestBuildWebCreateBody_AllFields(t *testing.T) {
 	}
 }
 
+func TestBuildWebCreateBody_Grpc(t *testing.T) {
+	for _, tc := range []struct {
+		grpc bool
+		want any
+	}{{true, "grpc"}, {false, nil}} {
+		body, err := buildWebCreateBody(webCreateFlags{
+			name: "api", image: "ghcr.io/acme/api", tag: "v1.0.0", port: 9000, grpc: tc.grpc,
+		})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		var got map[string]any
+		if err := json.Unmarshal(body, &got); err != nil {
+			t.Fatalf("body is not valid JSON: %v", err)
+		}
+		cfg := got["config"].(map[string]any)
+		if cfg["protocol"] != tc.want {
+			t.Errorf("grpc=%v: protocol = %v, want %v", tc.grpc, cfg["protocol"], tc.want)
+		}
+	}
+}
+
 func TestBuildWebCreateBody_MissingRequired(t *testing.T) {
 	_, err := buildWebCreateBody(webCreateFlags{name: "api"})
 	if err == nil {

@@ -2748,6 +2748,11 @@
                 "type": "boolean",
                 "default": false
               },
+              "protocol": {
+                "type": "string",
+                "enum": ["http", "grpc"],
+                "description": "Web apps only. grpc: the app serves gRPC on its port (HTTP/2 without TLS). Omit for plain HTTP. Needs a current platform version."
+              },
               "auth": {
                 "type": "object",
                 "properties": {
@@ -5391,6 +5396,21 @@
               }
             ],
             "description": "When the alert resolved; null while still firing."
+          },
+          "acknowledgedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "nullable": true
+              }
+            ],
+            "description": "When someone acknowledged the firing; null if no one has. Acknowledging clears it from what needs attention."
           }
         },
         "required": [
@@ -5404,7 +5424,174 @@
           "summary",
           "value",
           "startsAt",
-          "endsAt"
+          "endsAt",
+          "acknowledgedAt"
+        ]
+      },
+      "AcknowledgeAlertFiringResult": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": ["success"]
+      },
+      "IssueListResponse": {
+        "type": "object",
+        "properties": {
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            }
+          }
+        },
+        "required": ["issues"]
+      },
+      "Issue": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "metric_alert",
+              "crash_stopped",
+              "app_down",
+              "deploy_failed",
+              "out_of_memory",
+              "job_failed",
+              "security_finding"
+            ],
+            "description": "What went wrong: metric_alert (an alert rule is firing), crash_stopped (stopped after repeated crashes), app_down, deploy_failed, out_of_memory, job_failed (the last run failed), security_finding (an open critical or high threat on the app)."
+          },
+          "severity": {
+            "type": "string",
+            "enum": ["critical", "warning"]
+          },
+          "deploymentId": {
+            "type": "string"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              }
+            ],
+            "description": "When the problem started."
+          },
+          "title": {
+            "type": "string",
+            "description": "The one-line title the dashboard shows."
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "raise_memory",
+                "raise_cpu",
+                "view_logs",
+                "view_build",
+                "rebuild",
+                "restart",
+                "view_runs",
+                "run_now",
+                "view_activity",
+                "finding_restart",
+                "finding_make_private",
+                "finding_revoke",
+                "review_finding"
+              ]
+            },
+            "description": "Suggested fixes, best first. raise_memory/raise_cpu: update_deployment with a higher limit. restart: restart_deployment. rebuild: rebuild_deployment. run_now: trigger_job_run. view_logs/view_build/view_runs/view_activity: read logs, build logs, job runs or revisions. finding_restart/finding_make_private/finding_revoke/review_finding: handle the threat finding in the dashboard's Security page."
+          },
+          "firingId": {
+            "type": "string",
+            "nullable": true,
+            "description": "metric_alert only: pass to acknowledge_alert_firing."
+          },
+          "ruleId": {
+            "type": "string",
+            "nullable": true,
+            "description": "metric_alert only."
+          },
+          "ruleName": {
+            "type": "string",
+            "nullable": true,
+            "description": "metric_alert only."
+          },
+          "metric": {
+            "type": "string",
+            "nullable": true,
+            "enum": ["cpu", "memory", "restarts", null],
+            "description": "metric_alert only."
+          },
+          "summary": {
+            "type": "string",
+            "nullable": true,
+            "description": "metric_alert only: the alert's one-liner, if it had one."
+          },
+          "revisionId": {
+            "type": "string",
+            "nullable": true,
+            "description": "crash_stopped and deploy_failed: the revision involved."
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "app_down and deploy_failed: the reason, when known."
+          },
+          "stage": {
+            "type": "string",
+            "nullable": true,
+            "enum": ["build", "rollout", null],
+            "description": "deploy_failed only: the build failed, or it never ran."
+          },
+          "stillServing": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "deploy_failed only: an older revision still serves traffic."
+          },
+          "findingId": {
+            "type": "string",
+            "nullable": true,
+            "description": "security_finding only: the threat finding's id."
+          },
+          "findingType": {
+            "type": "string",
+            "nullable": true,
+            "description": "security_finding only: the finding type, such as Execution:ReverseShell."
+          },
+          "from": {
+            "type": "string",
+            "nullable": true,
+            "description": "security_finding only: the source IP address, when known."
+          }
+        },
+        "required": [
+          "kind",
+          "severity",
+          "deploymentId",
+          "since",
+          "title",
+          "actions",
+          "firingId",
+          "ruleId",
+          "ruleName",
+          "metric",
+          "summary",
+          "revisionId",
+          "reason",
+          "stage",
+          "stillServing",
+          "findingId",
+          "findingType",
+          "from"
         ]
       },
       "ListCustomDomainsResponse": {
@@ -6746,7 +6933,7 @@
                   },
                   "provider": {
                     "type": "string",
-                    "enum": ["aws", "gcp", "azure", "hetzner"]
+                    "enum": ["aws", "gcp", "azure"]
                   },
                   "clusterType": {
                     "type": "string",
@@ -11278,6 +11465,11 @@
                             "type": "boolean",
                             "default": false
                           },
+                          "protocol": {
+                            "type": "string",
+                            "enum": ["http", "grpc"],
+                            "description": "Web apps only. grpc: the app serves gRPC on its port (HTTP/2 without TLS). Omit for plain HTTP. Needs a current platform version."
+                          },
                           "auth": {
                             "type": "object",
                             "properties": {
@@ -11729,6 +11921,11 @@
                           "public": {
                             "type": "boolean",
                             "default": false
+                          },
+                          "protocol": {
+                            "type": "string",
+                            "enum": ["http", "grpc"],
+                            "description": "Web apps only. grpc: the app serves gRPC on its port (HTTP/2 without TLS). Omit for plain HTTP. Needs a current platform version."
                           },
                           "auth": {
                             "type": "object",
@@ -20974,6 +21171,238 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AlertFiringListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited; retry after the Retry-After header's seconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/alert-firings/{firingId}/acknowledge": {
+      "post": {
+        "tags": ["Alerts"],
+        "summary": "Acknowledge an alert firing",
+        "description": "Marks a firing as seen, which clears it from what needs attention. The rule stays on and fires again on the next breach. Acknowledging twice is a no-op.",
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The alert firing id, from list_alert_firings or list_issues."
+            },
+            "required": true,
+            "description": "The alert firing id, from list_alert_firings or list_issues.",
+            "name": "firingId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Acknowledged",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcknowledgeAlertFiringResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited; retry after the Retry-After header's seconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/issues": {
+      "get": {
+        "tags": ["Issues"],
+        "summary": "List what needs attention (most urgent first)",
+        "description": "Lists the open problems on the organization's apps, optionally scoped to one deployment: firing alerts, crash stops, failed deploys, apps down, out of memory, failed job runs and open threat findings. Each carries its suggested fixes. Most urgent first.",
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Scope to one deployment (omit for every app in the org)."
+            },
+            "required": false,
+            "description": "Scope to one deployment (omit for every app in the org).",
+            "name": "deploymentId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Open issues",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueListResponse"
                 }
               }
             }
