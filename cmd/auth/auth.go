@@ -10,8 +10,6 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"os/exec"
-	"runtime"
 	"time"
 
 	"github.com/ownkube/okctl/cmd/internal/ux"
@@ -108,6 +106,11 @@ func Whoami() *cobra.Command {
 func SignIn(cmd *cobra.Command) error { return runLogin(cmd, nil) }
 
 func runLogin(cmd *cobra.Command, args []string) error {
+	origin, err := ux.DashboardOrigin()
+	if err != nil {
+		return err
+	}
+
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return fmt.Errorf("failed to start callback server: %w", err)
@@ -151,7 +154,7 @@ func runLogin(cmd *cobra.Command, args []string) error {
 		// Land the browser on the dashboard once the key is captured, instead of a
 		// dead-end "you can close this window" page. The key handoff still happens
 		// via this request's query params; the redirect is only the response body.
-		http.Redirect(w, r, ux.APIURL()+"/dashboard", http.StatusFound)
+		http.Redirect(w, r, origin+"/dashboard", http.StatusFound)
 		resultCh <- callbackResult{apiKey: apiKey}
 	})
 
@@ -163,11 +166,11 @@ func runLogin(cmd *cobra.Command, args []string) error {
 	}()
 	defer server.Close()
 
-	authURL := fmt.Sprintf("%s/cli-authorize?port=%d&state=%s", ux.APIURL(), port, state)
+	authURL := fmt.Sprintf("%s/cli-authorize?port=%d&state=%s", origin, port, state)
 	fmt.Fprintf(cmd.OutOrStdout(), "Opening browser for authorization...\n")
 	fmt.Fprintf(cmd.OutOrStdout(), "If the browser doesn't open, visit:\n  %s\n\n", authURL)
 
-	if err := openBrowser(authURL); err != nil {
+	if err := ux.OpenBrowser(authURL); err != nil {
 		fmt.Fprintf(cmd.OutOrStdout(), "Could not open browser automatically: %v\n", err)
 	}
 
@@ -219,24 +222,6 @@ func randomState() (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(b), nil
-}
-
-func openBrowser(url string) error {
-	var binary string
-	var args []string
-	switch runtime.GOOS {
-	case "darwin":
-		binary = "open"
-	case "linux":
-		binary = "xdg-open"
-	case "windows":
-		binary = "rundll32"
-		args = []string{"url.dll,FileProtocolHandler"}
-	default:
-		return fmt.Errorf("unsupported platform")
-	}
-	args = append(args, url)
-	return exec.Command(binary, args...).Start()
 }
 
 func htmlPage(title, message string) string {

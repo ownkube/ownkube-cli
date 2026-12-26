@@ -6,8 +6,10 @@ package ux
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"os/exec"
 	"runtime"
@@ -131,6 +133,17 @@ func ReadFileOrStdin(path string) ([]byte, error) {
 		return io.ReadAll(os.Stdin)
 	}
 	return os.ReadFile(path)
+}
+
+// DashboardOrigin is the scheme and host of the configured API URL, which also
+// serves the dashboard. It leaves out a "user:pass@" in the API URL: a browser
+// blocks a page's own requests when the page's address carries credentials.
+func DashboardOrigin() (string, error) {
+	u, err := url.Parse(APIURL())
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return "", errors.New("can't read a dashboard address from the API URL; check --api-url, OKCTL_API_URL or api_url in config.yaml")
+	}
+	return u.Scheme + "://" + u.Host, nil
 }
 
 // OpenBrowser attempts to open url in the user's default browser. It returns an

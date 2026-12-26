@@ -31,7 +31,7 @@ func New() *cobra.Command {
 				}
 				ref = args[0]
 			}
-			origin, err := dashboardOrigin()
+			origin, err := ux.DashboardOrigin()
 			if err != nil {
 				return err
 			}
@@ -76,14 +76,4 @@ func New() *cobra.Command {
 	cmd.Flags().StringVarP(&serviceFlag, "service", "s", "", "App name or id (default: this directory's link)")
 	cmd.Flags().BoolVar(&printOnly, "print", false, "Print the URL instead of opening it")
 	return cmd
-}
-
-// dashboardOrigin is the scheme and host of the configured API URL, which
-// also serves the dashboard.
-func dashboardOrigin() (string, error) {
-	u, err := url.Parse(ux.APIURL())
-	if err != nil || u.Scheme == "" || u.Host == "" {
-		return "", fmt.Errorf("can't read a dashboard address from the API URL %q", ux.APIURL())
-	}
-	return u.Scheme + "://" + u.Host, nil
 }
