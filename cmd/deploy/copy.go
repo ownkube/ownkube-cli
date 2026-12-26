@@ -32,7 +32,7 @@ func copyCmd() *cobra.Command {
 			body := apiCopyBody(toEnvironment, toCluster, toRegion, note)
 			d, err := api.CopyDeployment(cmd.Context(), args[0], body)
 			if err != nil {
-				return err
+				return ux.Refusal(err)
 			}
 			return renderActionResult(cmd, d)
 		},

@@ -2,6 +2,7 @@ package sshconn
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"strconv"
@@ -85,12 +86,16 @@ func LoginUser(target *client.SSHTarget) string {
 	return target.Username
 }
 
+// ErrNotAvailable is GetTarget's error when the API offers no SSH access to
+// the service, so callers can give their own guidance with errors.Is.
+var ErrNotAvailable = errors.New("SSH access is not available for this service. It needs to run on Ownkube Compute, " +
+	"and you need to be an owner or admin of its organization")
+
 // GetTarget fetches the SSH target, turning "not available" into guidance.
 func GetTarget(ctx context.Context, api TargetAPI, deploymentID string) (*client.SSHTarget, error) {
 	target, err := api.GetSSHTarget(ctx, deploymentID)
 	if client.IsAPICode(err, "SSH_NOT_AVAILABLE") {
-		return nil, fmt.Errorf("SSH access is not available for this service. It needs to run on Ownkube Compute, " +
-			"and you need to be an owner or admin of its organization")
+		return nil, ErrNotAvailable
 	}
 	if err != nil {
 		return nil, err

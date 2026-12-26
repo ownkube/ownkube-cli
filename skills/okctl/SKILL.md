@@ -5,7 +5,7 @@ description: Use this skill when the user wants to deploy or operate apps on Own
 
 # okctl, the Ownkube CLI
 
-`okctl` is the CLI for [Ownkube](https://ownkube.io). Ownkube Compute runs your web apps, workers, jobs, Postgres, Valkey caches and functions with no cloud account and no cluster to manage. You pay from a prepaid wallet. The same app can later run in your own AWS account (GCP and Azure coming soon) with no rewrite, keeping the same deploys and observability.
+`okctl` is the CLI for [Ownkube](https://ownkube.io). Ownkube Compute runs your web apps, workers, jobs, Postgres databases, Valkey caches and functions with no cloud account and no cluster to manage. You pay from a prepaid wallet. The same app can later run in your own AWS account (GCP and Azure coming soon) with no rewrite, keeping the same deploys and observability.
 
 ## Install
 
@@ -104,7 +104,7 @@ EOF
 okctl deploy create -f db.yaml
 okctl deploy link <app-id> <db-id>          # sets DATABASE_URL as a secret variable and redeploys
 ```
-On Ownkube Compute it is sized for your plan; `skuId` and `billingMode` are ignored. A Valkey cache is the same shape with `resourceType: cache`, `config.engine: valkey`, `config.version: "8.1"`, and no `bootstrap` / `storage`. `deploy link` sets `REDIS_URL` for a cache. Override the name with `--env-var`.
+On Ownkube Compute it is sized for your plan; `skuId` and `billingMode` are ignored. A cache is the same shape with `resourceType: cache` and no `bootstrap` / `storage`: Valkey is `config.engine: valkey` with `config.version: "9.1"` or `"8.1"`. A cache's engine can't be changed after it is created. `deploy link` sets `REDIS_URL` for a cache. Override the name with `--env-var`.
 
 **Deploy a ready-made app (n8n, Directus, ...) with its database and cache wired in:**
 ```bash
@@ -178,8 +178,8 @@ okctl deploy connection <dep-id>                           # connection secret n
 okctl deploy connection-info <datastore-id>                # LIVE credentials
 okctl deploy cache-connection <cache-id>
 okctl deploy reset-password <db-id>
-okctl deploy restore <db-id> ...                           # point-in-time recovery
-okctl connect <db-or-cache> [--tunnel-only] [--port N]      # psql / valkey-cli
+okctl deploy restore <db-id> ...                           # point-in-time recovery (Postgres only)
+okctl connect <db-or-cache> [--tunnel-only] [--port N]      # opens the client for the engine (psql, valkey-cli)
 
 # Variables, local runs, shells
 okctl vars list <app> [--kv] | set <app> K=V... [--secret] [--stdin] | delete <app> K... [-y] | edit <app>

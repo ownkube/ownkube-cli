@@ -15,8 +15,8 @@ func linkCmd() *cobra.Command {
 			"environment as a secret variable, then redeploy the app. The " +
 			"credential is never printed. The app and the datastore must be in the " +
 			"same environment. The variable defaults to DATABASE_URL for a database " +
-			"and REDIS_URL for a cache; an existing variable with the same name is " +
-			"replaced.",
+			"and REDIS_URL for a cache; an existing variable with the same name " +
+			"is replaced.",
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cl, err := ux.RequireClient()
@@ -30,7 +30,7 @@ func linkCmd() *cobra.Command {
 			}
 			res, err := cl.LinkDatastore(cmd.Context(), args[0], args[1], envVar)
 			if err != nil {
-				return err
+				return ux.Refusal(err)
 			}
 			if ux.IsStructured() {
 				return ux.Print(cmd.OutOrStdout(), res)
@@ -39,6 +39,6 @@ func linkCmd() *cobra.Command {
 			return nil
 		},
 	}
-	c.Flags().String("env-var", "", "Environment variable to set (default DATABASE_URL or REDIS_URL)")
+	c.Flags().String("env-var", "", "Environment variable to set (default DATABASE_URL for a database, REDIS_URL for a cache)")
 	return c
 }

@@ -423,6 +423,29 @@
           "activeDeploymentCount": {
             "type": "number"
           },
+          "reachability": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": ["ok", "access_lost", "gone"],
+                "description": "ok; access_lost = the cloud account refuses Ownkube's access; gone = the cluster's server or network is no longer in the account."
+              },
+              "since": {
+                "type": "string",
+                "nullable": true,
+                "description": "When the current problem started (ISO time). Null while ok."
+              },
+              "removeAt": {
+                "type": "string",
+                "nullable": true,
+                "description": "Earliest time Ownkube removes a lost cluster from the dashboard if the problem stays (ISO time). Null while ok."
+              }
+            },
+            "required": ["state", "since", "removeAt"],
+            "description": "Whether Ownkube can still reach the cluster in your cloud account. Null when not checked yet."
+          },
           "createdAt": {
             "anyOf": [
               {
@@ -867,9 +890,35 @@
                 "publicHostname"
               ]
             }
+          },
+          "installDetails": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "description": "What the value is, e.g. Admin password."
+                },
+                "secret": {
+                  "type": "boolean",
+                  "description": "True for a password or key, false for a user name."
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": ["label", "secret", "value"]
+            },
+            "description": "Sign-in details and keys the user needs to use the app, returned only once. Variables are write-only, so give these to the user and ask them to save them."
           }
         },
-        "required": ["slug", "templateInstanceId", "deployments"]
+        "required": [
+          "slug",
+          "templateInstanceId",
+          "deployments",
+          "installDetails"
+        ]
       },
       "MarketplaceDeployBody": {
         "type": "object",
@@ -2378,6 +2427,11 @@
             "type": "string",
             "enum": ["app", "database", "cache"]
           },
+          "port": {
+            "type": "number",
+            "nullable": true,
+            "description": "The datastore port a tunnel forwards to (5432 Postgres, 3306 MySQL, 27017 MongoDB, 6379 cache). Null for an app."
+          },
           "region": {
             "type": "string",
             "description": "Public region name."
@@ -2433,6 +2487,11 @@
             "type": "string",
             "enum": ["database", "cache"]
           },
+          "engine": {
+            "type": "string",
+            "enum": ["postgres", "mysql", "mongodb", "valkey", "redis"],
+            "description": "The engine it runs: postgres, mysql or mongodb for a database; valkey or redis for a cache."
+          },
           "host": {
             "type": "string",
             "nullable": true,
@@ -2470,10 +2529,15 @@
             "type": "number",
             "nullable": true
           },
+          "publicUsername": {
+            "type": "string",
+            "nullable": true,
+            "description": "The login for `publicUri` (databases only). It can differ from `username`: MySQL on Ownkube Compute uses `<username>@<first label of publicHostname>`."
+          },
           "publicUri": {
             "type": "string",
             "nullable": true,
-            "description": "Connection string reachable from the internet (TLS), when public access is on. The endpoint routes by TLS SNI: for a cache, valkey-cli/redis-cli need `--sni <publicHostname>` or the connection is closed after the handshake (most client libraries send SNI on their own)."
+            "description": "Connection string reachable from the internet (TLS), when public access is on. The endpoint routes by TLS SNI: for a cache, valkey-cli/redis-cli need `--sni <publicHostname>` or the connection is closed after the handshake (most client libraries send SNI on their own). For MySQL on Ownkube Compute the public login is `<username>@<first label of publicHostname>`, already set in this string; on a Starter cluster it is the plain username on the database's own `publicPort`."
           },
           "publicReady": {
             "type": "boolean",
@@ -2486,6 +2550,7 @@
         },
         "required": [
           "resourceType",
+          "engine",
           "host",
           "port",
           "database",
@@ -2494,6 +2559,7 @@
           "uri",
           "publicHostname",
           "publicPort",
+          "publicUsername",
           "publicUri",
           "publicReady",
           "paused"
@@ -2520,7 +2586,7 @@
           },
           "envVar": {
             "type": "string",
-            "description": "Environment variable to set. Defaults to DATABASE_URL for a database (MONGODB_URI for a MongoDB-compatible one) and REDIS_URL for a cache."
+            "description": "Environment variable to set. Defaults to DATABASE_URL for a database (MONGODB_URI for MongoDB, MYSQL_URL for MySQL) and REDIS_URL for a cache."
           }
         },
         "required": ["datastoreId"]
@@ -3070,11 +3136,11 @@
             "properties": {
               "engine": {
                 "type": "string",
-                "enum": ["postgres", "mongodb"]
+                "enum": ["postgres", "mysql", "mongodb"]
               },
               "version": {
                 "type": "string",
-                "enum": ["17", "18"]
+                "enum": ["17", "18", "8.4", "8.0"]
               },
               "instances": {
                 "type": "integer",
@@ -3344,102 +3410,204 @@
             "description": "New config for a database deployment."
           },
           "cacheConfig": {
-            "type": "object",
-            "properties": {
-              "engine": {
-                "type": "string",
-                "enum": ["valkey"]
-              },
-              "version": {
-                "type": "string",
-                "enum": ["9.1", "8.1"]
-              },
-              "maxmemory": {
-                "type": "string",
-                "minLength": 1
-              },
-              "maxmemoryPolicy": {
-                "type": "string",
-                "enum": [
-                  "noeviction",
-                  "allkeys-lru",
-                  "allkeys-lfu",
-                  "volatile-lru",
-                  "volatile-lfu",
-                  "allkeys-random",
-                  "volatile-random",
-                  "volatile-ttl"
-                ]
-              },
-              "persistence": {
+            "oneOf": [
+              {
                 "type": "object",
                 "properties": {
-                  "enabled": {
-                    "type": "boolean"
-                  },
-                  "size": {
+                  "maxmemory": {
                     "type": "string",
                     "minLength": 1
-                  }
-                },
-                "required": ["enabled", "size"]
-              },
-              "public": {
-                "type": "boolean"
-              },
-              "scaleToZero": {
-                "type": "object",
-                "properties": {
-                  "enabled": {
-                    "type": "boolean",
-                    "default": false
                   },
-                  "scaledownPeriod": {
-                    "type": "integer",
-                    "minimum": 30,
-                    "maximum": 3600
-                  }
-                }
-              },
-              "resources": {
-                "type": "object",
-                "properties": {
-                  "requests": {
+                  "maxmemoryPolicy": {
+                    "type": "string",
+                    "enum": [
+                      "noeviction",
+                      "allkeys-lru",
+                      "allkeys-lfu",
+                      "volatile-lru",
+                      "volatile-lfu",
+                      "allkeys-random",
+                      "volatile-random",
+                      "volatile-ttl"
+                    ]
+                  },
+                  "persistence": {
                     "type": "object",
                     "properties": {
-                      "cpu": {
-                        "type": "string",
-                        "minLength": 1
+                      "enabled": {
+                        "type": "boolean"
                       },
-                      "memory": {
+                      "size": {
                         "type": "string",
                         "minLength": 1
                       }
                     },
-                    "required": ["cpu", "memory"],
-                    "description": "CPU and memory each replica is guaranteed. Settable only on your own cluster: on Ownkube Compute, Ownkube sets the requests and ignores any sent."
+                    "required": ["enabled", "size"]
                   },
-                  "limits": {
+                  "public": {
+                    "type": "boolean"
+                  },
+                  "scaleToZero": {
                     "type": "object",
                     "properties": {
-                      "cpu": {
-                        "type": "string",
-                        "minLength": 1
+                      "enabled": {
+                        "type": "boolean",
+                        "default": false
                       },
-                      "memory": {
+                      "scaledownPeriod": {
+                        "type": "integer",
+                        "minimum": 30,
+                        "maximum": 3600
+                      }
+                    }
+                  },
+                  "resources": {
+                    "type": "object",
+                    "properties": {
+                      "requests": {
+                        "type": "object",
+                        "properties": {
+                          "cpu": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "memory": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "required": ["cpu", "memory"],
+                        "description": "CPU and memory each replica is guaranteed. Settable only on your own cluster: on Ownkube Compute, Ownkube sets the requests and ignores any sent."
+                      },
+                      "limits": {
+                        "type": "object",
+                        "properties": {
+                          "cpu": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "memory": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "required": ["cpu", "memory"],
+                        "description": "CPU and memory each replica may use. On Ownkube Compute this is how you size an app, worker or job; Ownkube sizes a database or cache for your plan."
+                      }
+                    },
+                    "required": ["requests", "limits"],
+                    "description": "Per-replica CPU and memory. On Ownkube Compute, an app sets limits only (Ownkube sets the requests), and Ownkube sizes a database or cache for your plan. Requests and limits are both settable only on your own cluster."
+                  },
+                  "engine": {
+                    "type": "string",
+                    "enum": ["valkey"]
+                  },
+                  "version": {
+                    "type": "string",
+                    "enum": ["9.1", "8.1"]
+                  }
+                },
+                "required": ["engine", "version"]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "maxmemory": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "maxmemoryPolicy": {
+                    "type": "string",
+                    "enum": [
+                      "noeviction",
+                      "allkeys-lru",
+                      "allkeys-lfu",
+                      "volatile-lru",
+                      "volatile-lfu",
+                      "allkeys-random",
+                      "volatile-random",
+                      "volatile-ttl"
+                    ]
+                  },
+                  "persistence": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "size": {
                         "type": "string",
                         "minLength": 1
                       }
                     },
-                    "required": ["cpu", "memory"],
-                    "description": "CPU and memory each replica may use. On Ownkube Compute this is how you size an app, worker or job; Ownkube sizes a database or cache for your plan."
+                    "required": ["enabled", "size"]
+                  },
+                  "public": {
+                    "type": "boolean"
+                  },
+                  "scaleToZero": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean",
+                        "default": false
+                      },
+                      "scaledownPeriod": {
+                        "type": "integer",
+                        "minimum": 30,
+                        "maximum": 3600
+                      }
+                    }
+                  },
+                  "resources": {
+                    "type": "object",
+                    "properties": {
+                      "requests": {
+                        "type": "object",
+                        "properties": {
+                          "cpu": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "memory": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "required": ["cpu", "memory"],
+                        "description": "CPU and memory each replica is guaranteed. Settable only on your own cluster: on Ownkube Compute, Ownkube sets the requests and ignores any sent."
+                      },
+                      "limits": {
+                        "type": "object",
+                        "properties": {
+                          "cpu": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "memory": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "required": ["cpu", "memory"],
+                        "description": "CPU and memory each replica may use. On Ownkube Compute this is how you size an app, worker or job; Ownkube sizes a database or cache for your plan."
+                      }
+                    },
+                    "required": ["requests", "limits"],
+                    "description": "Per-replica CPU and memory. On Ownkube Compute, an app sets limits only (Ownkube sets the requests), and Ownkube sizes a database or cache for your plan. Requests and limits are both settable only on your own cluster."
+                  },
+                  "engine": {
+                    "type": "string",
+                    "enum": ["redis"]
+                  },
+                  "version": {
+                    "type": "string",
+                    "enum": ["8.12"]
                   }
                 },
-                "required": ["requests", "limits"],
-                "description": "Per-replica CPU and memory. On Ownkube Compute, an app sets limits only (Ownkube sets the requests), and Ownkube sizes a database or cache for your plan. Requests and limits are both settable only on your own cluster."
+                "required": ["engine", "version"]
               }
-            },
-            "required": ["engine", "version"],
+            ],
             "description": "New config for a cache deployment."
           },
           "jobConfig": {
@@ -9059,7 +9227,7 @@
       "post": {
         "tags": ["Billing"],
         "summary": "Start a plan subscription checkout",
-        "description": "Creates a checkout for a monthly plan (Personal or Team). Returns a browser `url` to complete payment; the subscription loads wallet credit each cycle once active.",
+        "description": "Creates a checkout for a monthly plan (Pro or Team). Returns a browser `url` to complete payment; the subscription loads wallet credit each cycle once active.",
         "security": [
           {
             "apiKey": []
@@ -12518,11 +12686,11 @@
                         "properties": {
                           "engine": {
                             "type": "string",
-                            "enum": ["postgres", "mongodb"]
+                            "enum": ["postgres", "mysql", "mongodb"]
                           },
                           "version": {
                             "type": "string",
-                            "enum": ["17", "18"]
+                            "enum": ["17", "18", "8.4", "8.0"]
                           },
                           "instances": {
                             "type": "integer",
@@ -12824,102 +12992,204 @@
                         "type": "string"
                       },
                       "config": {
-                        "type": "object",
-                        "properties": {
-                          "engine": {
-                            "type": "string",
-                            "enum": ["valkey"]
-                          },
-                          "version": {
-                            "type": "string",
-                            "enum": ["9.1", "8.1"]
-                          },
-                          "maxmemory": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "maxmemoryPolicy": {
-                            "type": "string",
-                            "enum": [
-                              "noeviction",
-                              "allkeys-lru",
-                              "allkeys-lfu",
-                              "volatile-lru",
-                              "volatile-lfu",
-                              "allkeys-random",
-                              "volatile-random",
-                              "volatile-ttl"
-                            ]
-                          },
-                          "persistence": {
+                        "oneOf": [
+                          {
                             "type": "object",
                             "properties": {
-                              "enabled": {
-                                "type": "boolean"
-                              },
-                              "size": {
+                              "maxmemory": {
                                 "type": "string",
                                 "minLength": 1
-                              }
-                            },
-                            "required": ["enabled", "size"]
-                          },
-                          "public": {
-                            "type": "boolean"
-                          },
-                          "scaleToZero": {
-                            "type": "object",
-                            "properties": {
-                              "enabled": {
-                                "type": "boolean",
-                                "default": false
                               },
-                              "scaledownPeriod": {
-                                "type": "integer",
-                                "minimum": 30,
-                                "maximum": 3600
-                              }
-                            }
-                          },
-                          "resources": {
-                            "type": "object",
-                            "properties": {
-                              "requests": {
+                              "maxmemoryPolicy": {
+                                "type": "string",
+                                "enum": [
+                                  "noeviction",
+                                  "allkeys-lru",
+                                  "allkeys-lfu",
+                                  "volatile-lru",
+                                  "volatile-lfu",
+                                  "allkeys-random",
+                                  "volatile-random",
+                                  "volatile-ttl"
+                                ]
+                              },
+                              "persistence": {
                                 "type": "object",
                                 "properties": {
-                                  "cpu": {
-                                    "type": "string",
-                                    "minLength": 1
+                                  "enabled": {
+                                    "type": "boolean"
                                   },
-                                  "memory": {
+                                  "size": {
                                     "type": "string",
                                     "minLength": 1
                                   }
                                 },
-                                "required": ["cpu", "memory"],
-                                "description": "CPU and memory each replica is guaranteed. Settable only on your own cluster: on Ownkube Compute, Ownkube sets the requests and ignores any sent."
+                                "required": ["enabled", "size"]
                               },
-                              "limits": {
+                              "public": {
+                                "type": "boolean"
+                              },
+                              "scaleToZero": {
                                 "type": "object",
                                 "properties": {
-                                  "cpu": {
-                                    "type": "string",
-                                    "minLength": 1
+                                  "enabled": {
+                                    "type": "boolean",
+                                    "default": false
                                   },
-                                  "memory": {
+                                  "scaledownPeriod": {
+                                    "type": "integer",
+                                    "minimum": 30,
+                                    "maximum": 3600
+                                  }
+                                }
+                              },
+                              "resources": {
+                                "type": "object",
+                                "properties": {
+                                  "requests": {
+                                    "type": "object",
+                                    "properties": {
+                                      "cpu": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "memory": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      }
+                                    },
+                                    "required": ["cpu", "memory"],
+                                    "description": "CPU and memory each replica is guaranteed. Settable only on your own cluster: on Ownkube Compute, Ownkube sets the requests and ignores any sent."
+                                  },
+                                  "limits": {
+                                    "type": "object",
+                                    "properties": {
+                                      "cpu": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "memory": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      }
+                                    },
+                                    "required": ["cpu", "memory"],
+                                    "description": "CPU and memory each replica may use. On Ownkube Compute this is how you size an app, worker or job; Ownkube sizes a database or cache for your plan."
+                                  }
+                                },
+                                "required": ["requests", "limits"],
+                                "description": "Per-replica CPU and memory. On Ownkube Compute, an app sets limits only (Ownkube sets the requests), and Ownkube sizes a database or cache for your plan. Requests and limits are both settable only on your own cluster."
+                              },
+                              "engine": {
+                                "type": "string",
+                                "enum": ["valkey"]
+                              },
+                              "version": {
+                                "type": "string",
+                                "enum": ["9.1", "8.1"]
+                              }
+                            },
+                            "required": ["engine", "version"]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "maxmemory": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "maxmemoryPolicy": {
+                                "type": "string",
+                                "enum": [
+                                  "noeviction",
+                                  "allkeys-lru",
+                                  "allkeys-lfu",
+                                  "volatile-lru",
+                                  "volatile-lfu",
+                                  "allkeys-random",
+                                  "volatile-random",
+                                  "volatile-ttl"
+                                ]
+                              },
+                              "persistence": {
+                                "type": "object",
+                                "properties": {
+                                  "enabled": {
+                                    "type": "boolean"
+                                  },
+                                  "size": {
                                     "type": "string",
                                     "minLength": 1
                                   }
                                 },
-                                "required": ["cpu", "memory"],
-                                "description": "CPU and memory each replica may use. On Ownkube Compute this is how you size an app, worker or job; Ownkube sizes a database or cache for your plan."
+                                "required": ["enabled", "size"]
+                              },
+                              "public": {
+                                "type": "boolean"
+                              },
+                              "scaleToZero": {
+                                "type": "object",
+                                "properties": {
+                                  "enabled": {
+                                    "type": "boolean",
+                                    "default": false
+                                  },
+                                  "scaledownPeriod": {
+                                    "type": "integer",
+                                    "minimum": 30,
+                                    "maximum": 3600
+                                  }
+                                }
+                              },
+                              "resources": {
+                                "type": "object",
+                                "properties": {
+                                  "requests": {
+                                    "type": "object",
+                                    "properties": {
+                                      "cpu": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "memory": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      }
+                                    },
+                                    "required": ["cpu", "memory"],
+                                    "description": "CPU and memory each replica is guaranteed. Settable only on your own cluster: on Ownkube Compute, Ownkube sets the requests and ignores any sent."
+                                  },
+                                  "limits": {
+                                    "type": "object",
+                                    "properties": {
+                                      "cpu": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "memory": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      }
+                                    },
+                                    "required": ["cpu", "memory"],
+                                    "description": "CPU and memory each replica may use. On Ownkube Compute this is how you size an app, worker or job; Ownkube sizes a database or cache for your plan."
+                                  }
+                                },
+                                "required": ["requests", "limits"],
+                                "description": "Per-replica CPU and memory. On Ownkube Compute, an app sets limits only (Ownkube sets the requests), and Ownkube sizes a database or cache for your plan. Requests and limits are both settable only on your own cluster."
+                              },
+                              "engine": {
+                                "type": "string",
+                                "enum": ["redis"]
+                              },
+                              "version": {
+                                "type": "string",
+                                "enum": ["8.12"]
                               }
                             },
-                            "required": ["requests", "limits"],
-                            "description": "Per-replica CPU and memory. On Ownkube Compute, an app sets limits only (Ownkube sets the requests), and Ownkube sizes a database or cache for your plan. Requests and limits are both settable only on your own cluster."
+                            "required": ["engine", "version"]
                           }
-                        },
-                        "required": ["engine", "version"]
+                        ]
                       }
                     },
                     "required": ["resourceType", "name", "config"]

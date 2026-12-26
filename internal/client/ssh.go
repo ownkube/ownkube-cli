@@ -37,6 +37,8 @@ type SSHTarget struct {
 	Username     string        `json:"username"`
 	Instances    []SSHInstance `json:"instances"`
 	HostKeys     []string      `json:"hostKeys"`
+	// Port is the database's or cache's port to forward to; 0 for an app.
+	Port int `json:"port"`
 }
 
 // ConnectRegion is one region's SSH and browser-shell front door.

@@ -33,7 +33,7 @@ func listCmd() *cobra.Command {
 			rows := [][]string{{"ID", "NAME", "PROVIDER", "TYPE", "STATUS", "REGION"}}
 			for _, c := range clusters {
 				rows = append(rows, []string{
-					c.Id, c.Name, c.Provider, c.ClusterType, c.Status, ux.Deref(c.Region),
+					c.Id, c.Name, c.Provider, c.ClusterType, statusText(c), ux.Deref(c.Region),
 				})
 			}
 			return ux.Print(cmd.OutOrStdout(), rows)

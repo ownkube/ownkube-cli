@@ -127,6 +127,20 @@ func deployCmd() *cobra.Command {
 			if err := ux.Print(w, rows); err != nil {
 				return err
 			}
+			if len(res.InstallDetails) > 0 {
+				// Returned once only: the values are stored as write-only
+				// variables, so this is the user's one chance to save them.
+				fmt.Fprintln(w)
+				fmt.Fprintln(w, "Sign-in details (shown only once, save them now):")
+				details := [][]string{{"WHAT", "VALUE"}}
+				for _, d := range res.InstallDetails {
+					details = append(details, []string{d.Label, d.Value})
+				}
+				if err := ux.Print(w, details); err != nil {
+					return err
+				}
+				fmt.Fprintln(w)
+			}
 			fmt.Fprintln(w, "Follow progress with 'okctl deploy status <id>'.")
 			return nil
 		},

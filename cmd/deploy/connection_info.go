@@ -35,6 +35,7 @@ func connectionInfoCmd() *cobra.Command {
 			rows := [][]string{
 				{"FIELD", "VALUE"},
 				{"Type", string(info.ResourceType)},
+				{"Engine", string(info.Engine)},
 				{"Host", info.Host},
 				{"Port", fmt.Sprintf("%g", info.Port)},
 			}
@@ -52,6 +53,13 @@ func connectionInfoCmd() *cobra.Command {
 				rows = append(rows,
 					[]string{"Public host", info.PublicHostname},
 					[]string{"Public port", fmt.Sprintf("%g", info.PublicPort)},
+				)
+				// Some engines sign in with a different login on the public
+				// endpoint, so it gets its own row.
+				if info.PublicUsername != "" {
+					rows = append(rows, []string{"Public user", info.PublicUsername})
+				}
+				rows = append(rows,
 					[]string{"Public URI", info.PublicUri},
 					[]string{"Public ready", fmt.Sprintf("%t", info.PublicReady)},
 				)

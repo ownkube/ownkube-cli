@@ -26,7 +26,7 @@ func getCmd() *cobra.Command {
 			if ux.IsStructured() {
 				return ux.Print(cmd.OutOrStdout(), c)
 			}
-			return ux.Print(cmd.OutOrStdout(), [][]string{
+			rows := [][]string{
 				{"FIELD", "VALUE"},
 				{"ID", c.Id},
 				{"Name", c.Name},
@@ -39,7 +39,9 @@ func getCmd() *cobra.Command {
 				{"Kubernetes Version", ux.Deref(c.KubernetesVersion)},
 				{"Active Deployments", fmt32(c.ActiveDeploymentCount)},
 				{"Upgrade Available", fmtBool(c.UpgradeAvailable)},
-			})
+			}
+			rows = append(rows, reachabilityRows(*c)...)
+			return ux.Print(cmd.OutOrStdout(), rows)
 		},
 	}
 }

@@ -98,7 +98,7 @@ func applyCmd() *cobra.Command {
 					if client.IsAPICode(err, "PRECONDITION_FAILED") {
 						return fmt.Errorf("%s's settings unlock after its first build finishes", p.Name)
 					}
-					return err
+					return ux.Refusal(err)
 				}
 				res.SettingsChanged = true
 			}

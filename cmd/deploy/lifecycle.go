@@ -103,7 +103,7 @@ func restoreCmd() *cobra.Command {
 			}
 			res, err := cl.RestoreDatabase(cmd.Context(), args[0], targetTime)
 			if err != nil {
-				return err
+				return ux.Refusal(err)
 			}
 			if ux.IsStructured() {
 				return ux.Print(cmd.OutOrStdout(), res)

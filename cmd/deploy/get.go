@@ -33,12 +33,17 @@ func getCmd() *cobra.Command {
 				{"Name", d.Name},
 				{"Display Name", ux.Deref(d.DisplayName)},
 				{"Type", string(d.ResourceType)},
+			}
+			if e := engine(d); e != "" {
+				rows = append(rows, []string{"Engine", e})
+			}
+			rows = append(rows, [][]string{
 				{"Status", d.Status},
 				{"Status Message", d.StatusMessage},
 				locationRow(d.ClusterId, d.Region),
 				{"Environment", d.EnvironmentId},
 				{"Public Hostname", d.PublicHostname},
-			}
+			}...)
 			rows = append(rows, sourceRows(d)...)
 			// Best-effort: the details still print when revisions can't be read.
 			if revs, err := cl.ListRevisions(cmd.Context(), d.Id); err == nil {
@@ -95,6 +100,26 @@ func sourceRows(d *api.Deployment) [][]string {
 		)
 	}
 	return rows
+}
+
+// engine renders a database's or cache's engine and version from its config
+// (e.g. "postgres 17", "valkey 9.1"); "" for other apps or when unset.
+func engine(d *api.Deployment) string {
+	if d.ResourceType != api.DeploymentResourceTypeDatabase && d.ResourceType != api.DeploymentResourceTypeCache {
+		return ""
+	}
+	cfg, ok := d.AppConfig.(map[string]any)
+	if !ok {
+		return ""
+	}
+	name, _ := cfg["engine"].(string)
+	if name == "" {
+		return ""
+	}
+	if v, _ := cfg["version"].(string); v != "" {
+		return name + " " + v
+	}
+	return name
 }
 
 // liveRevision returns the revision currently serving, or nil.

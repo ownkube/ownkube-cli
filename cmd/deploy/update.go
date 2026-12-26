@@ -42,7 +42,7 @@ func updateCmd() *cobra.Command {
 			}
 			d, err := result(cmd.Context(), args[0], body)
 			if err != nil {
-				return err
+				return ux.Refusal(err)
 			}
 			return renderActionResult(cmd, d)
 		},

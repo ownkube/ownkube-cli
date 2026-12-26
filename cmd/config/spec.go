@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/ownkube/okctl/internal/api"
 	"github.com/ownkube/okctl/internal/client"
 	"github.com/ownkube/okctl/internal/manifest"
@@ -153,32 +154,37 @@ func specFor(d *api.Deployment) (spec, map[string]any, error) {
 }
 
 // blockKeys lists the keys the update body accepts in the named config block,
-// read off the generated type so it follows the API spec.
+// read off the embedded API spec. The spec, not the generated Go type: a
+// block that is a union (the cache config, one shape per engine) renders as a
+// struct with no visible fields, so the keys of every shape are collected.
 func blockKeys(key string) map[string]bool {
 	keys := map[string]bool{}
-	t := reflect.TypeOf(api.UpdateDeploymentBody{})
-	for i := 0; i < t.NumField(); i++ {
-		if jsonName(t.Field(i)) != key {
-			continue
-		}
-		ft := t.Field(i).Type
-		for ft.Kind() == reflect.Ptr {
-			ft = ft.Elem()
-		}
-		if ft.Kind() != reflect.Struct {
-			return keys
-		}
-		for j := 0; j < ft.NumField(); j++ {
-			if n := jsonName(ft.Field(j)); n != "" && n != "-" {
-				keys[n] = true
-			}
-		}
+	doc, err := api.GetSwagger()
+	if err != nil || doc.Components == nil {
+		return keys
 	}
+	body := doc.Components.Schemas["UpdateDeploymentBody"]
+	if body == nil || body.Value == nil {
+		return keys
+	}
+	collectKeys(body.Value.Properties[key], keys)
 	return keys
 }
 
-func jsonName(f reflect.StructField) string {
-	return strings.Split(f.Tag.Get("json"), ",")[0]
+// collectKeys adds the property names of s and of every oneOf/anyOf/allOf
+// shape under it.
+func collectKeys(s *openapi3.SchemaRef, keys map[string]bool) {
+	if s == nil || s.Value == nil {
+		return
+	}
+	for name := range s.Value.Properties {
+		keys[name] = true
+	}
+	for _, group := range []openapi3.SchemaRefs{s.Value.OneOf, s.Value.AnyOf, s.Value.AllOf} {
+		for _, sub := range group {
+			collectKeys(sub, keys)
+		}
+	}
 }
 
 // sensitive reports whether a settings key holds a credential. Those never go

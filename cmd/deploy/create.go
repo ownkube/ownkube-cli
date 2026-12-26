@@ -123,7 +123,7 @@ func createCmd() *cobra.Command {
 
 			d, err := api.CreateDeployment(cmd.Context(), body)
 			if err != nil {
-				return err
+				return ux.Refusal(err)
 			}
 			return renderCreated(cmd, d)
 		},

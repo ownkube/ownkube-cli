@@ -293,3 +293,20 @@ func TestWithoutDropsEmptyParents(t *testing.T) {
 		t.Fatal("without changed its input")
 	}
 }
+
+// The cache config is a union (one shape per engine); its keys still come
+// through, not an empty set from the generated union struct.
+func TestBlockKeysReadsUnionBlocks(t *testing.T) {
+	for block, want := range map[string][]string{
+		"cacheConfig":    {"engine", "version", "maxmemory", "maxmemoryPolicy", "resources"},
+		"databaseConfig": {"engine", "version", "storage", "resources"},
+		"appConfig":      {"repository", "tag", "resources"},
+	} {
+		keys := blockKeys(block)
+		for _, k := range want {
+			if !keys[k] {
+				t.Errorf("blockKeys(%q) is missing %q (got %v)", block, k, keys)
+			}
+		}
+	}
+}
